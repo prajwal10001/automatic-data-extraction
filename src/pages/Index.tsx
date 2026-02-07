@@ -4,7 +4,7 @@ import { ChatSidebar } from "@/components/chat/ChatSidebar";
 import { ChatMessages } from "@/components/chat/ChatMessages";
 import { ChatInput } from "@/components/chat/ChatInput";
 import { useChatSessions } from "@/hooks/use-chat-sessions";
-import { FileText } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 const Index = () => {
   const {
@@ -28,7 +28,7 @@ const Index = () => {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full">
+      <div className="flex min-h-screen w-full bg-background">
         <ChatSidebar
           sessions={sessions}
           activeSessionId={activeSessionId}
@@ -37,11 +37,12 @@ const Index = () => {
           onDeleteSession={deleteSession}
         />
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="h-12 flex items-center gap-3 border-b border-border px-3 bg-background shrink-0">
+          <header className="h-14 flex items-center gap-3 border-b border-border px-4 bg-card/80 backdrop-blur-sm shrink-0 shadow-sm">
             <SidebarTrigger />
+            <div className="h-5 w-px bg-border" />
             <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-primary" />
-              <span className="font-medium text-sm text-foreground">
+              <Sparkles className="h-4 w-4 text-primary" />
+              <span className="font-semibold text-sm text-foreground tracking-tight">
                 {activeSession?.title ?? "DocExtract"}
               </span>
             </div>

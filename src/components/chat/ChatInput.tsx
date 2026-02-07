@@ -31,16 +31,16 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
   const isPdf = file?.type === "application/pdf";
 
   return (
-    <form onSubmit={handleSubmit} className="border-t border-border bg-background p-3">
+    <form onSubmit={handleSubmit} className="border-t border-border bg-card/80 backdrop-blur-sm p-3 md:p-4">
       {file && (
-        <div className="flex items-center gap-2 mb-2 px-1">
-          <div className="inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs text-foreground">
+        <div className="flex items-center gap-2 mb-2.5 px-1">
+          <div className="inline-flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-xs font-medium text-accent-foreground shadow-sm">
             {isPdf ? <FileText className="h-3.5 w-3.5" /> : <ImageIcon className="h-3.5 w-3.5" />}
             <span className="truncate max-w-[200px]">{file.name}</span>
             <button
               type="button"
               onClick={() => setFile(null)}
-              className="text-muted-foreground hover:text-destructive"
+              className="text-muted-foreground hover:text-destructive transition-colors"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -59,7 +59,7 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
           type="button"
           variant="ghost"
           size="icon"
-          className="shrink-0 h-10 w-10 text-muted-foreground hover:text-foreground"
+          className="shrink-0 h-10 w-10 text-muted-foreground hover:text-primary hover:bg-accent transition-colors"
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled}
         >
@@ -78,7 +78,7 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
             placeholder="Describe what data to extract…"
             rows={1}
             disabled={disabled}
-            className="w-full resize-none rounded-xl border border-input bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring min-h-[42px] max-h-[120px]"
+            className="w-full resize-none rounded-xl border border-input bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50 min-h-[42px] max-h-[120px] transition-all shadow-sm"
             style={{ height: "auto", overflow: "hidden" }}
             onInput={(e) => {
               const el = e.currentTarget;
@@ -91,7 +91,7 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
         <Button
           type="submit"
           size="icon"
-          className="shrink-0 h-10 w-10"
+          className="shrink-0 h-10 w-10 shadow-sm"
           disabled={disabled || (!text.trim() && !file)}
         >
           <Send className="h-4 w-4" />
