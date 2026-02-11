@@ -1,13 +1,12 @@
 import { useState, useRef, type FormEvent } from "react";
 import { Paperclip, Send, X, FileText, ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ACCEPTED_FILE_TYPES, getFileKind } from "@/lib/fileSupport";
 
 interface ChatInputProps {
   onSend: (text: string, file?: File) => void;
   disabled?: boolean;
 }
-
-const ACCEPTED = ".pdf,.png,.jpg,.jpeg,.webp";
 
 export function ChatInput({ onSend, disabled }: ChatInputProps) {
   const [text, setText] = useState("");
@@ -28,14 +27,15 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
     e.target.value = "";
   };
 
-  const isPdf = file?.type === "application/pdf";
+  const fileKind = file ? getFileKind(file) : null;
+  const isImage = fileKind === "image";
 
   return (
     <form onSubmit={handleSubmit} className="border-t border-border bg-card/80 backdrop-blur-sm p-3 md:p-4">
       {file && (
         <div className="flex items-center gap-2 mb-2.5 px-1">
           <div className="inline-flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-xs font-medium text-accent-foreground shadow-sm">
-            {isPdf ? <FileText className="h-3.5 w-3.5" /> : <ImageIcon className="h-3.5 w-3.5" />}
+            {isImage ? <ImageIcon className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
             <span className="truncate max-w-[200px]">{file.name}</span>
             <button
               type="button"
@@ -51,7 +51,7 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
         <input
           ref={fileInputRef}
           type="file"
-          accept={ACCEPTED}
+          accept={ACCEPTED_FILE_TYPES}
           className="hidden"
           onChange={handleFileChange}
         />

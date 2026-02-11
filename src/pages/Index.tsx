@@ -22,8 +22,13 @@ const Index = () => {
 
   const handleSend = async (text: string, file?: File) => {
     setIsSending(true);
-    await sendMessage(text, file);
-    setIsSending(false);
+    try {
+      await sendMessage(text, file);
+    } catch (err) {
+      console.error("sendMessage failed:", err);
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (

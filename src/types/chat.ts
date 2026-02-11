@@ -8,9 +8,10 @@ export interface ChatMessage {
   role: "user" | "assistant";
   text: string;
   fileName?: string;
-  fileType?: "pdf" | "image";
+  fileType?: "pdf" | "image" | "psd" | "csv" | "xlsx";
   fileUrl?: string;
   extractedData?: ExtractedData;
+  summary?: string;
   isLoading?: boolean;
   timestamp: Date;
 }

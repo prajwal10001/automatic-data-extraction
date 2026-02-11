@@ -1,0 +1,13 @@
+agno
+openai
+azure-ai-formrecognizer
+azure-identity
+python-dotenv
+pydantic
+fastapi[standard]
+python-multipart
+uvicorn
+httpx
+sqlalchemy
+Pillow
+openpyxl

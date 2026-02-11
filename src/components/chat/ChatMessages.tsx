@@ -1,9 +1,54 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useMemo } from "react";
 import { FileText, ImageIcon, Bot, User } from "lucide-react";
 import { ChatMessage, ExtractedData } from "@/types/chat";
 import { EditableTable } from "./EditableTable";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+
+/**
+ * Lightweight markdown-to-HTML converter for summaries.
+ * Handles: headers, bold, italic, bullet points, numbered lists, line breaks.
+ */
+function renderMarkdown(md: string): string {
+  let html = md
+    // Escape HTML
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    // Headers
+    .replace(/^### (.+)$/gm, '<h4 class="font-semibold text-sm mt-3 mb-1">$1</h4>')
+    .replace(/^## (.+)$/gm, '<h3 class="font-semibold text-base mt-3 mb-1">$1</h3>')
+    .replace(/^# (.+)$/gm, '<h2 class="font-bold text-lg mt-3 mb-1">$1</h2>')
+    // Bold + italic
+    .replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>")
+    // Bullet points
+    .replace(/^[-*] (.+)$/gm, '<li class="ml-4 list-disc text-sm leading-relaxed">$1</li>')
+    // Numbered lists
+    .replace(/^\d+\. (.+)$/gm, '<li class="ml-4 list-decimal text-sm leading-relaxed">$1</li>')
+    // Line breaks
+    .replace(/\n\n/g, '<br class="my-1" />')
+    .replace(/\n/g, " ");
+
+  // Wrap consecutive <li> elements in <ul>
+  html = html.replace(
+    /((?:<li[^>]*>.*?<\/li>\s*)+)/g,
+    '<ul class="my-1 space-y-0.5">$1</ul>',
+  );
+
+  return html;
+}
+
+function MarkdownContent({ content }: { content: string }) {
+  const html = useMemo(() => renderMarkdown(content), [content]);
+  return (
+    <div
+      className="prose prose-sm dark:prose-invert max-w-none text-sm leading-relaxed"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
@@ -27,7 +72,7 @@ export function ChatMessages({ messages, onUpdateData }: ChatMessagesProps) {
           <div className="space-y-2">
             <h2 className="text-2xl font-bold text-foreground tracking-tight">Extract Data from Documents</h2>
             <p className="text-sm text-muted-foreground leading-relaxed max-w-sm mx-auto">
-              Upload a PDF or image and describe what data to extract. Results appear as an editable table you can export as CSV.
+              Upload a PDF, image, PSD, CSV, or XLSX and describe what data to extract. Results appear as an editable table you can export as CSV.
             </p>
           </div>
           <div className="grid gap-3 text-sm max-w-sm mx-auto">
@@ -82,10 +127,10 @@ export function ChatMessages({ messages, onUpdateData }: ChatMessagesProps) {
                     : "bg-accent text-accent-foreground"
                 )}
               >
-                {msg.fileType === "pdf" ? (
-                  <FileText className="h-3.5 w-3.5" />
-                ) : (
+                {msg.fileType === "image" ? (
                   <ImageIcon className="h-3.5 w-3.5" />
+                ) : (
+                  <FileText className="h-3.5 w-3.5" />
                 )}
                 <span className="truncate max-w-[200px]">{msg.fileName}</span>
               </div>
@@ -107,6 +152,11 @@ export function ChatMessages({ messages, onUpdateData }: ChatMessagesProps) {
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-4 w-1/2" />
                 <Skeleton className="h-4 w-2/3" />
+              </div>
+            )}
+            {msg.summary && (
+              <div className="border-t border-border/50 pt-2 mt-2">
+                <MarkdownContent content={msg.summary} />
               </div>
             )}
             {msg.extractedData && (

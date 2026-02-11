@@ -1,37 +1,103 @@
 import { useState, useCallback } from "react";
 import { ChatSession, ChatMessage, ExtractedData } from "@/types/chat";
+import { BACKEND_URL, extractDocumentData, testBackendConnection, chatWithBackend, type ExtractionResult, type ChatApiResponse } from "@/lib/backendApi";
+import { getFileKind } from "@/lib/fileSupport";
 
 const generateId = () => Math.random().toString(36).substring(2, 10);
 
-const MOCK_EXTRACTIONS: Record<string, ExtractedData> = {
-  invoice: {
-    headers: ["Item", "Qty", "Unit Price", "Total"],
-    rows: [
-      ["Web Development Services", "40", "$150.00", "$6,000.00"],
-      ["UI/UX Design", "20", "$120.00", "$2,400.00"],
-      ["Server Hosting (Monthly)", "1", "$89.99", "$89.99"],
-      ["SSL Certificate", "1", "$49.00", "$49.00"],
-      ["Domain Registration", "1", "$12.99", "$12.99"],
-    ],
-  },
-  default: {
-    headers: ["Field", "Value", "Confidence"],
-    rows: [
-      ["Name", "John Smith", "98%"],
-      ["Date", "2026-02-07", "95%"],
-      ["Amount", "$8,551.98", "97%"],
-      ["Reference", "INV-2026-0142", "99%"],
-      ["Status", "Paid", "92%"],
-    ],
-  },
-};
-
-function getMockData(prompt: string): ExtractedData {
-  const lower = prompt.toLowerCase();
-  if (lower.includes("invoice") || lower.includes("line item") || lower.includes("qty") || lower.includes("price")) {
-    return MOCK_EXTRACTIONS.invoice;
+/**
+ * Convert backend extraction result to table format
+ */
+function convertExtractionToTable(result: ExtractionResult): ExtractedData {
+  if (!result.success || !result.data) {
+    return {
+      headers: ["Error"],
+      rows: [[result.error || "Extraction failed"]],
+    };
   }
-  return MOCK_EXTRACTIONS.default;
+
+  const data = result.data;
+  const allRows: string[][] = [];
+  const addRow = (category: string, field: string, value: string) => {
+    allRows.push([category, field, value]);
+  };
+
+  // Add document metadata
+  const metadata = data.document_metadata ?? data.metadata;
+  if (metadata) {
+    Object.entries(metadata).forEach(([key, value]) => {
+      addRow("Document Metadata", key, String(value));
+    });
+  }
+
+  // Add personal information
+  const personal = data.personal_information ?? data.personal_info;
+  if (personal) {
+    Object.entries(personal).forEach(([key, value]) => {
+      addRow("Personal Info", key, String(value));
+    });
+  }
+
+  // Add financial information
+  const financial = data.financial_information ?? data.financial_info;
+  if (financial) {
+    Object.entries(financial).forEach(([key, value]) => {
+      addRow("Financial Info", key, String(value));
+    });
+  }
+
+  // Add key-value pairs
+  if (data.key_value_pairs) {
+    Object.entries(data.key_value_pairs).forEach(([key, value]) => {
+      addRow("Form Field", key, String(value));
+    });
+  }
+
+  // Add tables if present
+  if (data.tables && data.tables.length > 0) {
+    data.tables.forEach((table: any, idx: number) => {
+      const tableLabel = `Table ${idx + 1}`;
+      if (Array.isArray(table)) {
+        table.forEach((row: any, ri: number) => {
+          if (Array.isArray(row)) {
+            addRow(tableLabel, `Row ${ri + 1}`, row.map(String).join(" | "));
+          }
+        });
+        return;
+      }
+      const headers = Array.isArray(table?.headers) ? table.headers.map(String) : [];
+      const rows = Array.isArray(table?.rows) ? table.rows : [];
+      if (headers.length > 0) {
+        addRow(tableLabel, "Headers", headers.join(" | "));
+      }
+      rows.forEach((row: any, ri: number) => {
+        if (Array.isArray(row)) {
+          addRow(tableLabel, `Row ${ri + 1}`, row.map(String).join(" | "));
+        }
+      });
+    });
+  }
+
+  // Add custom sections if present
+  if (data.custom_sections && Array.isArray(data.custom_sections)) {
+    data.custom_sections.forEach((section: any, idx: number) => {
+      const title = section?.title ? String(section.title) : `Section ${idx + 1}`;
+      const content = section?.content ? String(section.content) : "";
+      if (content) {
+        addRow("Section", title, content);
+      }
+    });
+  }
+
+  // Add raw text if present
+  if (data.raw_text) {
+    addRow("Raw Text", "Content", String(data.raw_text));
+  }
+
+  return {
+    headers: ["Category", "Field", "Value"],
+    rows: allRows.length > 0 ? allRows : [["No data", "No data extracted", ""]],
+  };
 }
 
 function generateTitle(fileName?: string, prompt?: string): string {
@@ -92,7 +158,7 @@ export function useChatSessions() {
       }
 
       const fileUrl = file ? URL.createObjectURL(file) : undefined;
-      const fileType = file?.type === "application/pdf" ? "pdf" as const : "image" as const;
+      const fileType = file ? getFileKind(file) : undefined;
 
       const userMsg: ChatMessage = {
         id: generateId(),
@@ -107,7 +173,7 @@ export function useChatSessions() {
       const loadingMsg: ChatMessage = {
         id: generateId(),
         role: "assistant",
-        text: "Extracting data…",
+        text: file ? "Extracting and analyzing document…" : "Thinking…",
         isLoading: true,
         timestamp: new Date(),
       };
@@ -127,16 +193,64 @@ export function useChatSessions() {
         )
       );
 
-      // Simulate extraction delay
-      await new Promise((r) => setTimeout(r, 1500 + Math.random() * 1000));
-
-      const extractedData = getMockData(text);
+      // Call backend /api/chat for extraction + LLM synthesis
+      let extractedData: ExtractedData | undefined;
+      let responseText: string;
+      let summary: string | undefined;
+      try {
+        const backendOk = await testBackendConnection();
+        if (!backendOk) {
+          extractedData = {
+            headers: ["Error"],
+            rows: [[
+              `Backend is not reachable at ${BACKEND_URL}. Start it with: cd backend && python app.py`,
+            ]],
+          };
+          responseText = "Backend is not reachable. Start the backend and try again.";
+        } else {
+          try {
+            const chatResponse: ChatApiResponse = await chatWithBackend(
+              text,
+              file,
+              capturedSessionId,
+            );
+            responseText = chatResponse.text;
+            summary = chatResponse.summary || undefined;
+            if (chatResponse.table && chatResponse.table.headers && chatResponse.table.rows) {
+              extractedData = chatResponse.table;
+            }
+          } catch (error) {
+            // Fallback: if /api/chat fails and there's a file, try raw extraction
+            if (file) {
+              try {
+                const result = await extractDocumentData(file);
+                extractedData = convertExtractionToTable(result);
+                responseText = result.success
+                  ? "Document extracted successfully! (LLM synthesis unavailable — showing raw data)"
+                  : `Extraction failed: ${result.error}`;
+              } catch (fallbackError) {
+                extractedData = {
+                  headers: ["Error"],
+                  rows: [[fallbackError instanceof Error ? fallbackError.message : "Unknown error"]],
+                };
+                responseText = "Failed to extract document.";
+              }
+            } else {
+              responseText = error instanceof Error ? error.message : "Failed to get response from backend.";
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Unexpected error in sendMessage:", err);
+        responseText = "An unexpected error occurred. Check the browser console for details.";
+      }
 
       const assistantMsg: ChatMessage = {
         id: loadingMsg.id,
         role: "assistant",
-        text: "Here's the extracted data. You can edit any cell and download as CSV.",
+        text: responseText,
         extractedData,
+        summary,
         timestamp: new Date(),
       };
 
